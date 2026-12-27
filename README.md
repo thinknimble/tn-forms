@@ -16,23 +16,22 @@ The library is written in Typescript and exposes all of the types used to build 
 <summary>Sample Forms </summary>
 
 ```typescript
-import Form, { FormField, IFormField, RequiredValidator } from '@thinknimble/tn-forms'
+import {
+  EmailValidator,
+  Form,
+  FormField,
+  type FormValue,
+  type IFormField,
+  RequiredValidator,
+} from '@thinknimble/tn-forms'
 
-/**
- * Step #1: Build the type annotation for the form inputs - this will be used to infer the value of the form
- * Important Note: Since the interface of the form fields is IFormField and value is not required any type will be automatically cast to <T>|Undefined
- *
- */
+// 1. Describe each field and the type of value it accepts.
 export type LoginFormInputs = {
   email: IFormField<string>
   password: IFormField<string>
 }
-/**
- * Step #2: Build the form, this should extend the BaseForm class and be given a the input types,
- * the input types declared in step one will be used to infer the form value's type
- *
- *
- */
+
+// 2. Define the corresponding static fields on the form class.
 export class LoginForm extends Form<LoginFormInputs> {
   static email = FormField.create({
     validators: [new EmailValidator({ message: 'Please enter a valid email address to login' })],
@@ -41,15 +40,23 @@ export class LoginForm extends Form<LoginFormInputs> {
     validators: [new RequiredValidator({ message: 'Please enter a password to login' })],
   })
 }
-/**
- *
- * Step #3: Create a union type this is an optional step that enables dot method notation on your form to access fields directly
- * e.g const loginForm = new LoginForm() as TLoginForm
- *      loginForm.email
- *
- */
-export type TLoginForm = LoginFormInputs & LoginForm
+
+// 3. Optionally use an intersection type for direct access to fields.
+export type TLoginForm = LoginForm & LoginFormInputs
+const loginForm = new LoginForm() as TLoginForm
+loginForm.email.value = 'alex@example.com' // Also available as loginForm.field.email.value
+
+// 4. Derive the plain values from the input type.
+export type LoginFormValue = FormValue<LoginFormInputs>
+const values: LoginFormValue = loginForm.value
 ```
+
+TypeScript gives each `IFormField<string>` a value of type `string | undefined`.
+Here, `values.email` is `'alex@example.com'` and `values.password` starts as an empty
+string, the default for a field created without a value. The required validator
+rejects that empty string at runtime.
+
+You can skip the intersection type if you access fields through `new LoginForm().field.email`.
 
 </details>
 

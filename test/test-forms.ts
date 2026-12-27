@@ -14,7 +14,7 @@ import {
   DynamicMinDateValidator,
   UrlValidator,
 } from '../src/validators'
-import { ExtractFormFields } from '../src'
+import { ExtractFormFields, FormValue } from '../src'
 
 type IUserAddressForm = {
   street: IFormField
@@ -405,6 +405,17 @@ describe('Forms', () => {
   })
   // Although TS is compile time and this actually would just probably be a no-op we can get the TS errors here something messed up the types
   describe('# TS tests', () => {
+    it('derives the value type from the input fields', () => {
+      const form = new UserForm() as TUserForm
+      const initial: FormValue<IUserForm> = form.value
+      type FirstName = Expect<Equals<typeof initial.firstName, string | undefined>>
+
+      assert.strictEqual(initial.firstName, '')
+      form.firstName.value = 'Alice'
+      assert.strictEqual(form.field.firstName.value, 'Alice')
+      assert.strictEqual(form.value.firstName, 'Alice')
+    })
+
     it('Checks name types of fields() and field()', () => {
       const motivationName = 'motivationName'
       const ageName = 'ageName'
