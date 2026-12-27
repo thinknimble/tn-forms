@@ -2,7 +2,7 @@ import * as assert from 'assert'
 import { Equals, Expect } from './type-utils';
 
 import { FormArray, FormField, Form } from '../src/forms'
-import { GetFormFieldNames, IFormArray, IFormField } from '../src/interfaces'
+import { GetFormFieldNames, IForm, IFormArray, IFormField } from '../src/interfaces'
 import {
   EmailValidator,
   MaxDateValidator,
@@ -110,6 +110,44 @@ describe('Forms', () => {
     it('should create a new field', () => {
       let formField: IFormField = new FormField()
       assert.equal(formField instanceof FormField, true)
+    })
+  })
+  describe('# removeValidator', () => {
+    it('removes all occurrences of the given instance without affecting other validators', () => {
+      const minimum = new MinLengthValidator({ minLength: 5 })
+      const other = new MinLengthValidator({ minLength: 5 })
+      const required = new RequiredValidator()
+      const field: IFormField<string> = new FormField({ validators: [other, required] })
+      field.addValidator(minimum)
+      field.addValidator(minimum)
+
+      field.removeValidator(minimum)
+      field.removeValidator(minimum)
+      assert.strictEqual(field.validators.length, 2)
+      assert.strictEqual(field.validators[0], other)
+      assert.strictEqual(field.validators[1], required)
+    })
+    it('restores the original validation rules on the named field', () => {
+      const form: IForm<IUserForm> = new UserForm({ firstName: 'Alice' })
+      const minimum = new MinLengthValidator({ minLength: 8 })
+      const field = form.field.firstName
+      form.addValidator('firstName', minimum)
+      field.validate()
+      assert.strictEqual(field.isValid, false)
+      assert.strictEqual(field.errors.length, 1)
+
+      form.removeValidator('firstName', minimum)
+      field.validate()
+      assert.strictEqual(field.isValid, true)
+      assert.strictEqual(field.errors.length, 0)
+      field.value = 'Al'
+      assert.strictEqual(field.isValid, false)
+    })
+    it('rejects unknown fields and form arrays', () => {
+      const form = new UserForm()
+      const required = new RequiredValidator()
+      assert.throws(() => form.removeValidator('missing', required), /no_field/)
+      assert.throws(() => form.removeValidator('address', required), /invalid_operation/)
     })
   })
   describe('# Form setup', () => {
