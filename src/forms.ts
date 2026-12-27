@@ -166,6 +166,9 @@ export class FormField<T = string, TName extends string = ''> implements IFormFi
     let validators = [...this.validators, validator]
     this.validators = validators
   }
+  removeValidator(validator: IValidator<T>) {
+    this.validators = this.validators.filter((current) => current !== validator)
+  }
   replicate() {
     return new FormField<T, TName>({
       errors: [...this.errors],
@@ -389,7 +392,7 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
       throw e
     }
   }
-  addFormLevelValidator(fieldName: string, validator: IFormLevelValidator) {
+  private getValidatorField(fieldName: string): IFormField<any, string> | undefined {
     this._handleNoFieldErrors(fieldName)
     const currentField = this.field[fieldName]
     if (isFormArray(currentField)) {
@@ -400,25 +403,18 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
         }),
       )
     }
-    const newValidator = validator
-    newValidator.setMatchingField(this)
-
-    if (this.field[fieldName] instanceof FormField && currentField) {
-      currentField.addValidator(newValidator)
-    }
+    return currentField
+  }
+  addFormLevelValidator(fieldName: string, validator: IFormLevelValidator) {
+    const currentField = this.getValidatorField(fieldName)
+    validator.setMatchingField(this)
+    currentField?.addValidator(validator)
   }
   addValidator(fieldName: string, validator: IValidator) {
-    const currentField = this.field[fieldName]
-    if (isFormArray(currentField)) {
-      throw new Error(
-        JSON.stringify({
-          code: 'invalid_operation',
-          message: `${fieldName} is a form array please attach validator to child form${fieldName} field`,
-        }),
-      )
-    }
-    this._handleNoFieldErrors(fieldName)
-    currentField && currentField.addValidator(validator)
+    this.getValidatorField(fieldName)?.addValidator(validator)
+  }
+  removeValidator(fieldName: string, validator: IValidator) {
+    this.getValidatorField(fieldName)?.removeValidator(validator)
   }
   validate() {
     this.fields.forEach((f) => {

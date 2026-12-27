@@ -45,6 +45,7 @@ interface IForm<T extends FormFieldsRecord> {
     copy(value: IFormField<T>): IFormField<T>;
     _handleNoFieldErrors(fieldName: string): any;
     addValidator(fieldName: string, validator: IValidator): any;
+    removeValidator(fieldName: string, validator: IValidator): void;
     validate(): void;
     replicate(): IForm<T>;
 }
@@ -79,6 +80,7 @@ interface IFormField<T = any, TName extends string = ''> {
     set isTouched(touched: boolean);
     replicate(): IFormField<T, TName>;
     addValidator(validator: IValidator<T>): void;
+    removeValidator(validator: IValidator<T>): void;
 }
 interface IFormInstance {
     [key: string]: IFormField;
@@ -141,6 +143,7 @@ declare class FormField<T = string, TName extends string = ''> implements IFormF
     get isTouched(): boolean;
     set isTouched(touched: boolean);
     addValidator(validator: IValidator<T>): void;
+    removeValidator(validator: IValidator<T>): void;
     replicate(): FormField<T, TName>;
 }
 declare class FormArray<T extends FormFieldsRecord> implements IFormArray<T> {
@@ -168,8 +171,10 @@ declare class Form<T extends FormFieldsRecord> implements IForm<T> {
     copy<FormFieldType = any>(opts?: {}): IFormField<FormFieldType>;
     copyArray<T extends FormFieldsRecord>(opts: FormArray<T>): FormArray<T>;
     _handleNoFieldErrors(fieldName: string): void;
+    private getValidatorField;
     addFormLevelValidator(fieldName: string, validator: IFormLevelValidator): void;
     addValidator(fieldName: string, validator: IValidator): void;
+    removeValidator(fieldName: string, validator: IValidator): void;
     validate(): void;
     get errors(): any;
     set errors(errs: any);

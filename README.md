@@ -214,17 +214,22 @@ class UserAddressForm extends Form<UserAddressFormInputs> {
 </details>
 
 <details>
-<summary> Add Dynamic validators on the fly </summary>
+<summary> Add and remove validators on the fly </summary>
+
+Keep a reference to the validator to remove it when the rule no longer applies.
 
 ```typescript
-// This method is useful for adding dynamic validators on the fly in response to other fields
-
-// Note for react this method is preferred to confrom to react's deep object mutability
-
 type TUserForm = UserForm & UserFormInputs
 const userForm = new UserForm() as TUserForm
-userForm.addFormLevelValidator('firstName', new MinLengthValidator())
+const minimum = new MinLengthValidator({ minLength: 8 })
+userForm.addValidator('firstName', minimum)
+
+// Later, when the condition changes
+userForm.removeValidator('firstName', minimum)
+userForm.field.firstName.validate() // Refresh any displayed errors
 ```
+
+For a standalone field, use `field.removeValidator(minimum)`. Both methods remove all occurrences of that instance and leave other validators with the same code in place.
 
 </details>
 
@@ -365,15 +370,16 @@ class UserAddressForm extends Form {
 />
 ```
 
-## Add Dynamic validators on the fly
+## Add and remove validators on the fly
 
-```typescript
-// This method is useful for adding dynamic validators on the fly in response to other fields
-
-// Note for react this method is preferred to confrom to react's deep object mutability
-
+```javascript
 const userForm = new UserForm()
-userForm.addFormLevelValidator('firstName', new MinLengthValidator())
+const minimum = new MinLengthValidator({ minLength: 8 })
+userForm.addValidator('firstName', minimum)
+
+// Later, remove the same validator instance and refresh any displayed errors
+userForm.removeValidator('firstName', minimum)
+userForm.field.firstName.validate()
 ```
 
 </details>

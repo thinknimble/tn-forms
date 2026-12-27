@@ -57,6 +57,7 @@ export interface IForm<T extends FormFieldsRecord> {
   copy(value: IFormField<T>): IFormField<T>
   _handleNoFieldErrors(fieldName: string): any
   addValidator(fieldName: string, validator: IValidator): any
+  removeValidator(fieldName: string, validator: IValidator): void
   validate(): void
   replicate(): IForm<T>
 }
@@ -95,6 +96,7 @@ export interface IFormField<T = any, TName extends string = ''> {
   set isTouched(touched: boolean)
   replicate(): IFormField<T, TName>
   addValidator(validator: IValidator<T>): void
+  removeValidator(validator: IValidator<T>): void
 }
 
 export interface IFormInstance {

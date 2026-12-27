@@ -151,6 +151,9 @@ var FormField = class _FormField {
     let validators = [...this.validators, validator];
     this.validators = validators;
   }
+  removeValidator(validator) {
+    this.validators = this.validators.filter((current) => current !== validator);
+  }
   replicate() {
     return new _FormField({
       errors: [...this.errors],
@@ -335,7 +338,7 @@ var Form = class {
       throw e;
     }
   }
-  addFormLevelValidator(fieldName, validator) {
+  getValidatorField(fieldName) {
     this._handleNoFieldErrors(fieldName);
     const currentField = this.field[fieldName];
     if (isFormArray(currentField)) {
@@ -346,24 +349,18 @@ var Form = class {
         })
       );
     }
-    const newValidator = validator;
-    newValidator.setMatchingField(this);
-    if (this.field[fieldName] instanceof FormField && currentField) {
-      currentField.addValidator(newValidator);
-    }
+    return currentField;
+  }
+  addFormLevelValidator(fieldName, validator) {
+    const currentField = this.getValidatorField(fieldName);
+    validator.setMatchingField(this);
+    currentField?.addValidator(validator);
   }
   addValidator(fieldName, validator) {
-    const currentField = this.field[fieldName];
-    if (isFormArray(currentField)) {
-      throw new Error(
-        JSON.stringify({
-          code: "invalid_operation",
-          message: `${fieldName} is a form array please attach validator to child form${fieldName} field`
-        })
-      );
-    }
-    this._handleNoFieldErrors(fieldName);
-    currentField && currentField.addValidator(validator);
+    this.getValidatorField(fieldName)?.addValidator(validator);
+  }
+  removeValidator(fieldName, validator) {
+    this.getValidatorField(fieldName)?.removeValidator(validator);
   }
   validate() {
     this.fields.forEach((f) => {
