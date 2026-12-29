@@ -18,6 +18,7 @@ import {
 } from './interfaces'
 
 import { isFormArray, isFormField } from './utils'
+import { DynamicMinDateValidator, MustMatchValidator } from './validators'
 
 function setFormFieldValueFromKwargs<T, TName extends string = ''>(
   name: string,
@@ -27,6 +28,73 @@ function setFormFieldValueFromKwargs<T, TName extends string = ''>(
   field.value = valueFromKwarg != undefined ? valueFromKwarg : field.value
   field.name = name as TName
   return field
+}
+
+/**
+ * Tells whether `validator` is an instance of one of the form level validators that ship with
+ * the library, and of nothing else. `setMatchingField` alone cannot be used: it is also the
+ * shape of a field level validator that happens to expose a method with the same name.
+ *
+ * The check is on the exact prototype, never on `instanceof`: a class that inherits from one of
+ * these can hold state that cannot be seen from the outside (an ECMAScript private field, a
+ * closure, an own property holding an object or a function) and copying it would either share
+ * that state with the original form or silently break the copy.
+ *
+ * `FormLevelValidator` itself is deliberately not eligible: it documents itself as unusable on
+ * its own, its inherited `call` throws an error whose message is not JSON, and
+ * `FormField.validate()` would throw while parsing it. Carrying it over would turn that into a
+ * new error on the replicated form.
+ *
+ * The prototypes are read when the check runs, not when this module is evaluated: `utils` and
+ * `validators` import this module back, so the class bindings are not always initialised yet.
+ */
+function isBuiltInFormLevelValidator(validator: unknown): validator is IFormLevelValidator {
+  if (typeof validator !== 'object' || validator === null) return false
+  const prototype = Object.getPrototypeOf(validator)
+  return (
+    prototype === MustMatchValidator.prototype || prototype === DynamicMinDateValidator.prototype
+  )
+}
+
+/**
+ * Copies one of the built in form level validators accepted by `isBuiltInFormLevelValidator`, so
+ * that it can be bound to the replicated form without re-pointing the instance the original form
+ * still validates with.
+ *
+ * Every own property of those two classes is a primitive (`message`, `code`, `isRequired`,
+ * `matcher`), except `_matchingField`, which holds the field of the form the validator is bound
+ * to and is set again by `setMatchingField` when the copy is attached. Anything else - an own
+ * accessor, an own property holding an object or a function - means the instance was decorated
+ * with state that cannot be copied, and `null` is returned so that it is left out instead.
+ */
+function copyBuiltInFormLevelValidator<T extends IFormLevelValidator>(validator: T): T | null {
+  try {
+    const descriptors = Object.getOwnPropertyDescriptors(validator) as Record<
+      PropertyKey,
+      PropertyDescriptor
+    >
+    const copy: object = Object.create(Object.getPrototypeOf(validator))
+    for (const key of Reflect.ownKeys(descriptors)) {
+      const descriptor = descriptors[key]
+      if (!descriptor || !('value' in descriptor)) return null
+      if (key === '_matchingField') continue
+      const value = descriptor.value
+      const type = typeof value
+      if (
+        value !== null &&
+        type !== 'string' &&
+        type !== 'number' &&
+        type !== 'boolean' &&
+        type !== 'undefined'
+      ) {
+        return null
+      }
+      Object.defineProperty(copy, key, descriptor)
+    }
+    return copy as T
+  } catch {
+    return null
+  }
 }
 
 function fields<T>(fields: TArrayOfFormFieldValues<T>): TFormFieldTypeCombos<T> {
@@ -236,6 +304,12 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
   private _fields = {} as TFormFieldTypeOpts<T>
   private _dynamicFormValidators: IDynamicFormValidators = {}
   private _errors = {}
+  /**
+   * The validators this instance attached through `addFormLevelValidator`. Recorded here so that
+   * `replicate()` can tell them apart from the field level validators, which it keeps leaving out
+   * exactly as it did before.
+   */
+  private _formLevelValidators = new WeakSet<IFormLevelValidator>()
 
   constructor(kwargs: OptionalFormArgs<T> = {}) {
     /**
@@ -325,6 +399,32 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
 
             f.errors = [...originalField.errors]
             f.isTouched = originalField.isTouched
+            /**
+             * The validators this instance attached through `addFormLevelValidator` are not part
+             * of the class definition, so the field of the new form only carries the static ones.
+             * Field level validators are still left out, exactly as before.
+             *
+             * The whole block is guarded: anything that cannot be carried over is skipped, which
+             * is the behaviour `replicate()` had before this change.
+             */
+            try {
+              for (const validator of originalField.validators) {
+                if (!this._formLevelValidators.has(validator as IFormLevelValidator)) continue
+                // already on the new form (a static `dynamicFormValidators` entry): do not duplicate
+                if (f.validators.includes(validator)) continue
+                if (!isBuiltInFormLevelValidator(validator)) continue
+                const copy = copyBuiltInFormLevelValidator(validator)
+                if (!copy) continue
+                try {
+                  // binds the copy to the new form; the instance the original form uses is untouched
+                  newForm.addFormLevelValidator(f.name, copy)
+                } catch {
+                  continue
+                }
+              }
+            } catch {
+              // leave the remaining validators out, as before
+            }
             return [f.name, f]
           }
           if (!(f instanceof FormArray)) {
@@ -404,6 +504,7 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
     newValidator.setMatchingField(this)
 
     if (this.field[fieldName] instanceof FormField && currentField) {
+      this._formLevelValidators.add(newValidator)
       currentField.addValidator(newValidator)
     }
   }
