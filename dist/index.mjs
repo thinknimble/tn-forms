@@ -420,6 +420,13 @@ var Form = class {
     }, {});
     return { ...formFieldValues, ...formArrayValues };
   }
+  /** Validate the form and narrow only the fields explicitly checked for presence. */
+  getValidatedValue(...required) {
+    if (!this.isValid) return void 0;
+    const value = this.value;
+    if (required.some((key) => value[key] == null)) return void 0;
+    return value;
+  }
   get isValid() {
     try {
       let { formArrays, formFields } = fields(this.fields);

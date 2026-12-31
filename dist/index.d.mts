@@ -104,6 +104,7 @@ type PickFormValue<T> = PickByValue<T, IFormField | IFormArray<any>>;
 type FormValue<T> = {
     [Property in keyof PickFormValue<T>]: T[Property] extends IFormField | IFormArray<any> ? T[Property]['value'] : never;
 };
+type ValidatedFormValue<T, Keys extends PropertyKey[]> = Keys extends [infer Key extends PropertyKey, ...infer Rest extends PropertyKey[]] ? Key extends keyof FormValue<T> ? Record<Key, NonNullable<FormValue<T>[Key]>> & ValidatedFormValue<T, Rest> : never : FormValue<T>;
 type OptionalFormArgs<T> = Partial<FormValue<T>>;
 type GetFormFieldNames<T extends FormFieldsRecord> = {
     [K in keyof T]: T[K] extends IFormField<any, infer TName> ? TName : '';
@@ -174,6 +175,8 @@ declare class Form<T extends FormFieldsRecord> implements IForm<T> {
     get errors(): any;
     set errors(errs: any);
     get value(): FormValue<T>;
+    /** Validate the form and narrow only the fields explicitly checked for presence. */
+    getValidatedValue<Keys extends (keyof FormValue<T>)[]>(...required: Keys): ValidatedFormValue<T, Keys> | undefined;
     get isValid(): boolean;
     set isValid(valid: boolean);
 }
@@ -330,4 +333,4 @@ type ExtractFormFields<T> = {
     [K in keyof T]: T[K] extends IFormField<any> | IFormArray<any> ? T[K] : never;
 };
 
-export { DynamicMinDateValidator, EmailValidator, type ExtractFormFields, Form, FormArray, FormField, type FormFieldsRecord, FormLevelValidator, type FormTypeUnion, type FormValue, type GetFormFieldKeys, type GetFormFieldNames, type IDynamicFormValidators, type IForm, type IFormArray, type IFormArrayKwargs, type IFormField, type IFormFieldError, type IFormFieldKwargs, type IFormInstance, type IFormLevelValidator, type IValidator, MaxDateValidator, MaximumValueValidator, MinDateValidator, MinLengthValidator, MinimumValueValidator, MustMatchValidator, type OptionalFormArgs, PatternValidator, PhoneNumberValidator, type PickByValue, type PickFormValue, RequiredValidator, type TArrayOfFormFieldValues, type TFormFieldTypeCombos, type TFormFieldTypeOpts, type TFormInstance, type TFormInstanceFields, TrueFalseValidator, UrlValidator, Validator, fieldGetter, isFormArray, isFormField, isNumber, isNumberOrFloat, notNullOrUndefined };
+export { DynamicMinDateValidator, EmailValidator, type ExtractFormFields, Form, FormArray, FormField, type FormFieldsRecord, FormLevelValidator, type FormTypeUnion, type FormValue, type GetFormFieldKeys, type GetFormFieldNames, type IDynamicFormValidators, type IForm, type IFormArray, type IFormArrayKwargs, type IFormField, type IFormFieldError, type IFormFieldKwargs, type IFormInstance, type IFormLevelValidator, type IValidator, MaxDateValidator, MaximumValueValidator, MinDateValidator, MinLengthValidator, MinimumValueValidator, MustMatchValidator, type OptionalFormArgs, PatternValidator, PhoneNumberValidator, type PickByValue, type PickFormValue, RequiredValidator, type TArrayOfFormFieldValues, type TFormFieldTypeCombos, type TFormFieldTypeOpts, type TFormInstance, type TFormInstanceFields, TrueFalseValidator, UrlValidator, type ValidatedFormValue, Validator, fieldGetter, isFormArray, isFormField, isNumber, isNumberOrFloat, notNullOrUndefined };

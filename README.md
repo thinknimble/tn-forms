@@ -336,6 +336,21 @@ const userForm = new UserForm()
 />
 ```
 
+### Reading validated values
+
+Use `getValidatedValue` before submission. It checks all validators, including
+nested forms, and returns `undefined` if the form is invalid or any requested
+key is null or undefined. Only explicitly requested keys are narrowed, since
+validators can change at runtime. The ordinary `value` getter is unchanged.
+
+```ts
+const submission = userForm.getValidatedValue('firstName', 'email')
+if (submission) {
+  // firstName and email are defined here.
+  console.log(submission.firstName, submission.email)
+}
+```
+
 ## Dynamic Form with form arrays
 
 ```typescript

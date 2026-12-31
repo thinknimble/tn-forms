@@ -137,6 +137,14 @@ export type FormValue<T> = {
     ? T[Property]['value']
     : never
 }
+// A runtime array may be empty. Only narrow keys present in a known tuple.
+export type ValidatedFormValue<T, Keys extends PropertyKey[]> =
+  Keys extends [infer Key extends PropertyKey, ...infer Rest extends PropertyKey[]]
+    ? Key extends keyof FormValue<T>
+      ? Record<Key, NonNullable<FormValue<T>[Key]>> & ValidatedFormValue<T, Rest>
+      : never
+    : FormValue<T>
+
 export type OptionalFormArgs<T> = Partial<FormValue<T>>
 
 export type GetFormFieldNames<T extends FormFieldsRecord> = {

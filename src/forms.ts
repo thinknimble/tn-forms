@@ -1,6 +1,7 @@
 import {
   FormFieldsRecord,
   FormValue,
+  ValidatedFormValue,
   IDynamicFormValidators,
   IForm,
   IFormArray,
@@ -484,6 +485,16 @@ export class Form<T extends FormFieldsRecord> implements IForm<T> {
     }, {} as FormValue<T>)
     return { ...formFieldValues, ...formArrayValues }
   }
+  /** Validate the form and narrow only the fields explicitly checked for presence. */
+  getValidatedValue<Keys extends (keyof FormValue<T>)[]>(
+    ...required: Keys
+  ): ValidatedFormValue<T, Keys> | undefined {
+    if (!this.isValid) return undefined
+    const value = this.value
+    if (required.some((key) => value[key] == null)) return undefined
+    return value as ValidatedFormValue<T, Keys>
+  }
+
   get isValid(): boolean {
     try {
       let { formArrays, formFields } = fields(this.fields)

@@ -105,6 +105,48 @@ class UserForm extends Form<IUserForm> {
   })
 }
 
+describe('getValidatedValue', () => {
+  class Submission extends Form<{
+    nameField: IFormField<string>
+    count: IFormField<number>
+    note: IFormField<string>
+  }> {
+    static nameField = new FormField<string>({ validators: [new RequiredValidator()] })
+    static count = new FormField<number>({ value: 0 })
+    static note = new FormField<string>()
+  }
+
+  it('checks validators and only narrows the requested keys', () => {
+    const form = new Submission()
+    assert.equal(form.getValidatedValue('nameField'), undefined)
+    form.field.nameField.value = 'valid'
+    form.field.note.value = undefined
+    const data = form.getValidatedValue('nameField', 'count')
+    assert.ok(data)
+    type Name = Expect<Equals<typeof data.nameField, string>>
+    type Count = Expect<Equals<typeof data.count, number>>
+    type Optional = Expect<Equals<typeof data.note, string | undefined>>
+    assert.equal(data.nameField, 'valid')
+    assert.equal(data.count, 0)
+    assert.equal(data.note, undefined)
+    assert.equal(form.getValidatedValue('note'), undefined)
+    const dynamicKeys: ('nameField' | 'note')[] = []
+    const unchecked = form.getValidatedValue(...dynamicKeys)
+    assert.ok(unchecked)
+    type Dynamic = Expect<Equals<typeof unchecked.note, string | undefined>>
+    // @ts-expect-error The key must belong to the form.
+    assert.equal(form.getValidatedValue('unknown'), undefined)
+  })
+
+  it('does not change the ordinary value or bypass form-level validators', () => {
+    const form = new CrossFieldForm({ usersName: 'one', confirmName: 'two' })
+    assert.equal(form.getValidatedValue(), undefined)
+    assert.equal(form.value.usersName, 'one')
+    form.field.confirmName.value = 'one'
+    assert.deepEqual(form.getValidatedValue(), form.value)
+  })
+})
+
 describe('Forms', () => {
   describe('# Fields', () => {
     it('should create a new field', () => {
